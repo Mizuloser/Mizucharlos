@@ -61,18 +61,18 @@
       justify-content: center;
       align-items: center;
       gap: 14px;
-      z-index: 9999;
+      z-index: 2147483647;
       cursor: pointer;
+      pointer-events: auto;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
-      transition: opacity 0.35s ease, visibility 0.35s ease;
+      transition: opacity 0.3s ease;
     }
 
     .enter-overlay.hidden {
       opacity: 0;
-      visibility: hidden;
       pointer-events: none !important;
-      display: none;
+      display: none !important;
     }
 
     .enter-box {
@@ -661,7 +661,7 @@
 
   <canvas id="sakura-canvas"></canvas>
 
-  <div class="enter-overlay" id="enterOverlay" role="button" tabindex="0" onclick="enterSite()" ontouchend="enterSite()">
+  <div class="enter-overlay" id="enterOverlay" role="button" tabindex="0">
     <div class="enter-box">✨ Chạm để tiếp tục ✨</div>
     <div class="enter-sub">Nhấn bất kỳ đâu để vào trang &amp; phát nhạc</div>
   </div>
@@ -792,4 +792,311 @@
     </div>
   </div>
 
-  <audio id="bgMusic" src="Ex's%20Hate%20Me.
+  <audio id="bgMusic" src="Ex's%20Hate%20Me.m4a" loop preload="auto"></audio>
+
+  <script>
+    var entered = false;
+
+    function setPlayingUI(isPlaying) {
+      var playIcon = document.getElementById('playIcon');
+      var discArt = document.getElementById('discArt');
+      var eqBars = document.getElementById('eqBars');
+      if (playIcon) playIcon.className = isPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
+      if (discArt) discArt.classList.toggle('playing', isPlaying);
+      if (eqBars) eqBars.classList.toggle('playing', isPlaying);
+    }
+
+    function dismissOverlay() {
+      var overlay = document.getElementById('enterOverlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      }
+      if (entered) return;
+      entered = true;
+
+      var audio = document.getElementById('bgMusic');
+      if (audio) {
+        audio.volume = 0.7;
+        var p = audio.play();
+        if (p && p.then) {
+          p.then(function () { setPlayingUI(true); }).catch(function () {});
+        }
+      }
+      var bgVideo = document.getElementById('bgVideo');
+      if (bgVideo) {
+        bgVideo.muted = true;
+        var vp = bgVideo.play();
+        if (vp && vp.catch) vp.catch(function () {});
+      }
+    }
+
+    (function bindOverlay() {
+      var overlay = document.getElementById('enterOverlay');
+      if (!overlay) return;
+      overlay.addEventListener('pointerup', dismissOverlay, { passive: true });
+      overlay.addEventListener('click', dismissOverlay);
+      overlay.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          dismissOverlay();
+        }
+      });
+    })();
+
+    function copyTextSafe(text, onDone) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onDone).catch(function () {
+          fallbackCopy(text, onDone);
+        });
+      } else {
+        fallbackCopy(text, onDone);
+      }
+    }
+
+    function fallbackCopy(text, onDone) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+      if (onDone) onDone();
+    }
+
+    function updateClock() {
+      var now = new Date();
+      var days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+      var hh = String(now.getHours()).padStart(2, '0');
+      var mm = String(now.getMinutes()).padStart(2, '0');
+      var ss = String(now.getSeconds()).padStart(2, '0');
+      var dd = String(now.getDate()).padStart(2, '0');
+      var mo = String(now.getMonth() + 1).padStart(2, '0');
+      var yyyy = now.getFullYear();
+
+      document.getElementById('clockTime').textContent = hh + ':' + mm + ':' + ss;
+      document.getElementById('clockDate').textContent = days[now.getDay()] + ', ' + dd + '/' + mo + '/' + yyyy;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    var seasons = [
+      { name: 'Hạ',   icon: '🌊', accent: '#38bdf8', dark: '#0284c7', glow: 'rgba(56, 189, 248, 0.45)',  soft: 'rgba(56, 189, 248, 0.14)' },
+      { name: 'Thu',  icon: '🍁', accent: '#f59e0b', dark: '#d97706', glow: 'rgba(245, 158, 11, 0.45)',  soft: 'rgba(245, 158, 11, 0.14)' },
+      { name: 'Đông', icon: '❄️', accent: '#bae6fd', dark: '#38bdf8', glow: 'rgba(186, 230, 253, 0.50)', soft: 'rgba(186, 230, 253, 0.14)' },
+      { name: 'Xuân', icon: '🌸', accent: '#f472b6', dark: '#db2777', glow: 'rgba(244, 114, 182, 0.45)', soft: 'rgba(244, 114, 182, 0.14)' }
+    ];
+    var currentSeason = 0;
+
+    document.getElementById('seasonBtn').addEventListener('click', function () {
+      currentSeason = (currentSeason + 1) % seasons.length;
+      var s = seasons[currentSeason];
+      var root = document.documentElement;
+      root.style.setProperty('--accent', s.accent);
+      root.style.setProperty('--accent-dark', s.dark);
+      root.style.setProperty('--accent-glow', s.glow);
+      root.style.setProperty('--accent-soft', s.soft);
+      document.getElementById('seasonIcon').textContent = s.icon;
+      document.getElementById('seasonName').textContent = s.name;
+    });
+
+    var gameData = {
+      wuwa:   { name: 'Wuthering Waves', img: 'images%20(4).jpeg', ingame: 'mizu',      uid: '701867670' },
+      roblox: { name: 'Roblox',          img: 'roblox%20icon.jpeg', ingame: 'Mizuloser', uid: null }
+    };
+    var activeCopyValue = '';
+    var activeCopyLabel = 'UID';
+
+    function openGameModal(key) {
+      var g = gameData[key];
+      document.getElementById('modalImg').src = g.img;
+      document.getElementById('modalTitle').textContent = g.name;
+      document.getElementById('modalIngame').textContent = g.ingame;
+
+      var uidRow = document.getElementById('modalUidRow');
+      if (g.uid) {
+        uidRow.style.display = 'flex';
+        document.getElementById('modalUid').textContent = g.uid;
+        activeCopyValue = g.uid;
+        activeCopyLabel = 'UID';
+      } else {
+        uidRow.style.display = 'none';
+        activeCopyValue = g.ingame;
+        activeCopyLabel = 'Ingame';
+      }
+
+      document.getElementById('copyModalBtn').innerHTML = '<i class="fa-regular fa-copy"></i> Sao chép ' + activeCopyLabel;
+      document.getElementById('gameModal').classList.add('open');
+    }
+
+    function closeGameModal() {
+      document.getElementById('gameModal').classList.remove('open');
+    }
+
+    function closeModalOutside(e) {
+      if (e.target.id === 'gameModal') closeGameModal();
+    }
+
+    function copyModalValue() {
+      copyTextSafe(activeCopyValue, function () {
+        var btn = document.getElementById('copyModalBtn');
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Đã sao chép ' + activeCopyLabel + '!';
+        setTimeout(function () {
+          btn.innerHTML = '<i class="fa-regular fa-copy"></i> Sao chép ' + activeCopyLabel;
+        }, 1800);
+      });
+    }
+
+    function copyDiscord(btn) {
+      copyTextSafe('fixedmezzz', function () {
+        var oldHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Đã sao chép: fixedmezzz';
+        setTimeout(function () {
+          btn.innerHTML = oldHtml;
+        }, 1800);
+      });
+    }
+
+    var audio = document.getElementById('bgMusic');
+    var playBtn = document.getElementById('playBtn');
+    var progressBar = document.getElementById('progressBar');
+    var progressFill = document.getElementById('progressFill');
+    var currentTimeEl = document.getElementById('currentTime');
+    var durationTimeEl = document.getElementById('durationTime');
+    var volSlider = document.getElementById('volSlider');
+    var volIcon = document.getElementById('volIcon');
+
+    audio.volume = 0.7;
+
+    function formatTime(sec) {
+      if (isNaN(sec)) return '00:00';
+      var m = Math.floor(sec / 60);
+      var s = Math.floor(sec % 60);
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    playBtn.addEventListener('click', function () {
+      if (audio.paused) {
+        audio.play().then(function () { setPlayingUI(true); }).catch(function () {});
+      } else {
+        audio.pause();
+        setPlayingUI(false);
+      }
+    });
+
+    document.getElementById('rewindBtn').addEventListener('click', function () {
+      audio.currentTime = 0;
+    });
+
+    document.getElementById('forwardBtn').addEventListener('click', function () {
+      if (!isNaN(audio.duration)) {
+        audio.currentTime = Math.min(audio.currentTime + 10, audio.duration);
+      }
+    });
+
+    audio.addEventListener('loadedmetadata', function () {
+      durationTimeEl.textContent = formatTime(audio.duration);
+    });
+
+    audio.addEventListener('timeupdate', function () {
+      currentTimeEl.textContent = formatTime(audio.currentTime);
+      if (audio.duration) {
+        progressFill.style.width = ((audio.currentTime / audio.duration) * 100) + '%';
+      }
+    });
+
+    progressBar.addEventListener('click', function (e) {
+      if (!audio.duration) return;
+      var rect = progressBar.getBoundingClientRect();
+      var ratio = (e.clientX - rect.left) / rect.width;
+      audio.currentTime = ratio * audio.duration;
+    });
+
+    volSlider.addEventListener('input', function (e) {
+      audio.volume = e.target.value;
+      volIcon.className = audio.volume == 0 ? 'fa-solid fa-volume-xmark vol-icon' : 'fa-solid fa-volume-high vol-icon';
+    });
+
+    volIcon.addEventListener('click', function () {
+      audio.muted = !audio.muted;
+      volIcon.className = audio.muted ? 'fa-solid fa-volume-xmark vol-icon' : 'fa-solid fa-volume-high vol-icon';
+    });
+
+    var canvas = document.getElementById('sakura-canvas');
+    var ctx = canvas.getContext('2d');
+    var petals = [];
+    var PETAL_COUNT = 26;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function createPetal(startTop) {
+      return {
+        x: Math.random() * canvas.width,
+        y: startTop ? -20 : Math.random() * canvas.height,
+        size: 6 + Math.random() * 6,
+        speedY: 0.7 + Math.random() * 1.1,
+        speedX: -0.35 + Math.random() * 0.7,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.03,
+        swayOffset: Math.random() * Math.PI * 2,
+        opacity: 0.65 + Math.random() * 0.35
+      };
+    }
+
+    for (var i = 0; i < PETAL_COUNT; i++) {
+      petals.push(createPetal(false));
+    }
+
+    function drawSakura(p) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      ctx.globalAlpha = p.opacity;
+
+      var grad = ctx.createRadialGradient(0, -p.size * 0.2, 1, 0, 0, p.size * 1.2);
+      grad.addColorStop(0, '#fff1f5');
+      grad.addColorStop(0.5, '#fbcfe8');
+      grad.addColorStop(1, '#f472b6');
+
+      ctx.beginPath();
+      ctx.moveTo(0, p.size * 0.5);
+      ctx.bezierCurveTo(-p.size * 0.9, p.size * 0.1, -p.size * 0.8, -p.size * 0.9, -p.size * 0.2, -p.size * 0.8);
+      ctx.lineTo(0, -p.size * 0.55);
+      ctx.lineTo(p.size * 0.2, -p.size * 0.8);
+      ctx.bezierCurveTo(p.size * 0.8, -p.size * 0.9, p.size * 0.9, p.size * 0.1, 0, p.size * 0.5);
+      ctx.closePath();
+
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function animateSakura() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (var i = 0; i < petals.length; i++) {
+        var p = petals[i];
+        p.y += p.speedY;
+        p.x += p.speedX + Math.sin(p.y * 0.015 + p.swayOffset) * 0.45;
+        p.angle += p.spin;
+
+        if (p.y > canvas.height + 25) {
+          petals[i] = createPetal(true);
+        }
+        drawSakura(p);
+      }
+      requestAnimationFrame(animateSakura);
+    }
+    animateSakura();
+  </script>
+</body>
+</html>
